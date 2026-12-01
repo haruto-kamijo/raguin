@@ -1,0 +1,161 @@
+# RAGuin
+
+**Obsidian の Vault を手元の RAG にして、Claude Code・Codex が必要なときだけ引けるようにする道具です。**
+RAG（検索で見つけた部分だけを AI に渡す仕組み）と、索引（sakuin）から名付けました。
+
+- 1 つのコマンドで、検索の索引づくり・MCP の登録・「いつ引くか」の指示・索引の自動更新までを入れます。1 つのコマンドで全部戻せます
+- 検索は手元で動きます（[qmd](https://github.com/tobi/qmd)：BM25＋ベクトル検索）。メモをどこかに送って索引を作ることはありません
+- 毎回の会話に増えるのは約 480 トークン（MCP の説明と指示の 3 行）。メモを引いたときだけ、上位 5 件の抜粋（約 1,000 トークン）が AI に渡ります
+
+検証の記事：（Qiita の記事の URL を、公開のときに入れる）
+
+English summary is at the bottom.
+
+## 何が変わるか
+
+```
+Obsidian の Vault ──commit・pull のたび（git のフック）──▶ qmd の索引を更新（変わったノートだけ）
+                                                          │
+Claude Code・Codex ──MCP の query：語と文を渡す──▶ 上位 5 件のパスと抜粋 ──▶ 要る行だけ読む
+```
+
+記事の実験（自分の Vault 230 本、Claude Code に 12 問 × 3 条件 × 2 回）では、答えがメモにしか無い問いで、メモを使わない場合は 8 回中 0 回、RAGuin を入れた場合は 8 回中 8 回正解しました。
+メモが数百本なら、AI エージェントにメモの grep を許すだけでもほぼ同じ結果になります。RAGuin が効くのは、メモが増えたときや、言い換え・表記ゆれで探すことが多いときの手間です（詳しくは記事）。
+
+## 必要なもの
+
+- Node.js 22 以上（qmd が要るため）
+- Claude Code か Codex（両方でもよい）
+- macOS で試しています。Linux でも動く見込みです。Windows は未確認です（qmd は Windows でも動きます。git のフックは Git for Windows の sh で動く見込み）
+- ディスク：埋め込みのモデル（Qwen3-Embedding-0.6B で約 640MB、gemma で約 330MB）と索引（メモ 230 本で約 9MB、短い文書 1 万件で約 75MB）
+
+## 入れる
+
+```bash
+git clone https://github.com/haruto-kamijo/raguin.git
+cd raguin
+node bin/raguin.mjs setup
+```
+
+（npm に公開したあとは `npx raguin setup` で入れられます）
+
+聞かれること：
+
+1. Vault のフォルダ
+2. 名前（MCP の名前と索引の名前。例：`notes`）
+3. **AI に読ませたくないフォルダ**（個人的なメモ・秘密など。索引に入らず、AI からは引けません）
+4. 指示を CLAUDE.md・AGENTS.md に足してよいか（足す内容を見せてから聞きます）
+5. Vault の git のフックを入れてよいか（Vault が git の管理下にあるときだけ）
+
+問いに答えずに入れるとき：
+
+```bash
+node bin/raguin.mjs setup --vault ~/Documents/MyVault --name notes --exclude "Private,Journal" --yes
+```
+
+| オプション | 意味 |
+|---|---|
+| `--exclude "A,B/**"` | 索引に入れないフォルダ（`.obsidian`・`.trash`・`.git` はいつも外す） |
+| `--model qwen\|gemma` | 埋め込みのモデル。既定は `qwen`（日本語のメモでよく当たった）。`gemma` は軽くて速い（英語や Web 記事向き） |
+| `--lang ja\|en` | 指示の言葉 |
+| `--no-claude` / `--no-codex` | どちらかだけに入れる |
+| `--no-instructions` / `--no-hooks` / `--no-index` | 指示・フック・索引づくりを飛ばす |
+
+## 使う
+
+新しく開いた Claude Code・Codex の会話で、ふつうに頼むだけです。必要なときに AI が自分でメモを引きます。
+
+```
+> 前に、ローカルの小型 LLM でタスクの仕分けを試したことはある？ 結果は？
+（AI が MCP でメモを引き、該当するノートだけを読んで答える）
+```
+
+```bash
+node bin/raguin.mjs doctor      # 索引の本数・MCP の登録・指示・フック・最後の自動更新を確かめる
+node bin/raguin.mjs refresh     # 索引を今すぐ新しくする（Vault が git でないときはこれを使う）
+node bin/raguin.mjs list        # 入れた Vault の一覧
+```
+
+## setup が変えるもの と 戻し方
+
+| 変えるもの | 場所 |
+|---|---|
+| qmd の設定 | `~/.config/qmd/<名前>.yml` |
+| 索引 | `~/.cache/qmd/<名前>.sqlite` |
+| MCP の登録 | Claude Code：`claude mcp add -s user`（`~/.claude.json`）／ Codex：`codex mcp add`（`~/.codex/config.toml`。先に写しを `config.toml.bak-raguin-*` に取ります） |
+| 指示の塊 | `~/.claude/CLAUDE.md`・`~/.codex/AGENTS.md` の末尾に、`<!-- raguin:<名前> start -->` 〜 `end` で囲んだ 3 行。印の外は触りません |
+| 自動更新 | Vault の `.git/hooks/post-commit`・`post-merge` に印で囲んだ 1 行（既存のフックは壊しません）、`~/.config/raguin/refresh-<名前>.sh` |
+| 記録 | `~/.config/raguin/<名前>.json` |
+
+```bash
+node bin/raguin.mjs uninstall --name notes                 # 上の全部を戻す（索引は残す）
+node bin/raguin.mjs uninstall --name notes --purge-index   # 索引も消す
+```
+
+qmd 本体と埋め込みのモデル（`~/.cache/qmd/models`）は、ほかでも使うので残します。消すなら `npm uninstall -g @tobilu/qmd`・`rm -rf ~/.cache/qmd/models`。
+
+## 気をつけること
+
+- **引いたメモの抜粋は、AI のサービス（Anthropic・OpenAI）に送られます。** 検索そのものは手元で動きますが、AI が答えるためにメモの一部を読むからです。送りたくないメモは `--exclude` で外してください
+- メモは古くなります。指示には「コードや作業記録と食い違ったら、そちらも確かめる」と書いてあります
+- 再ランク（Qwen3-Reranker）は既定で使いません。記事の実験では当たりがほとんど変わらず、1 回 13〜15 秒かかったためです
+
+## 比べてみる（raguin-bench）
+
+記事の実験を、自分のメモと公開データ（JaCWIR）で回せます。Python 3.11 以上と [uv](https://docs.astral.sh/uv/) が要ります。
+
+```bash
+cd bench
+# 1. 問いの元にしてよいノートを notes.txt に書き（Vault からの相対パスを 1 行に 1 つ）、AI に問いを作らせる
+uv run raguin-bench questions --vault ~/MyVault --notes notes.txt --model claude:sonnet --out q.json
+# 2. grep に使う語を、ノートを見ていない AI に作らせる
+uv run raguin-bench keywords q.json --model claude:haiku
+# 3. grep・BM25・ベクトル・ハイブリッドで、正解が 5 位以内に入るかを比べる
+uv run raguin-bench search q.json --index notes --grep-root ~/MyVault --exclude ".obsidian/**" "Private/**"
+# 規模を変えて比べる（JaCWIR を落として 1 千〜10 万件を切り出し、索引を作る）
+uv run raguin-bench jacwir-prep --out ~/data/jacwir --sizes 1000 10000 100000
+uv run raguin-bench jacwir-index --root ~/data/jacwir/n10000 --name jacwir10000 --model qwen
+# Claude Code に仕事を頼む形で、メモなし・RAG・メモの grep を比べる
+uv run raguin-bench agent tasks.json --notes ~/MyVault --index notes
+```
+
+問いを作るのと grep の語を作るのに `claude -p`・`codex exec` を使います（サブスクリプションの枠で動き、API キーは要りません）。トークンは Qwen3 のトークナイザーで数えた近似です。
+
+## 試験
+
+```bash
+npm test                              # 外部のコマンドを呼ばない単体の試験
+bash test/integration.sh qwen ja      # 仮の HOME と見本の Vault で、setup → 検索 → 自動更新 → uninstall を通す
+```
+
+## 使っているもの と ライセンス
+
+RAGuin のコードは MIT です。次のものはこのリポジトリに入れておらず、使うときに各自の環境に入ります。
+
+| もの | ライセンス・条件 |
+|---|---|
+| [qmd](https://github.com/tobi/qmd)（`@tobilu/qmd`） | MIT |
+| [Qwen3-Embedding-0.6B](https://huggingface.co/Qwen/Qwen3-Embedding-0.6B-GGUF) | Apache-2.0 |
+| [embeddinggemma-300M](https://huggingface.co/ggml-org/embeddinggemma-300M-GGUF) | [Gemma Terms of Use](https://ai.google.dev/gemma/terms)（禁止用途の方針を含む） |
+| [JaCWIR](https://huggingface.co/datasets/hotchpotch/JaCWIR)（raguin-bench のみ） | 研究・非商用での情報検索の評価用。質問は OpenAI の利用規約に従い、記事の題名と概要の著作権は各 Web ページの作者にあります。データと質問の文は再配布しないでください |
+
+---
+
+## English summary
+
+RAGuin turns your Obsidian vault into a local RAG (BM25 + vector search via [qmd](https://github.com/tobi/qmd)) and wires it into Claude Code and Codex over MCP, so the agent looks up your notes only when it needs them.
+
+```bash
+git clone https://github.com/haruto-kamijo/raguin.git && cd raguin
+node bin/raguin.mjs setup            # asks for the vault, folders to exclude, and shows every change before writing
+node bin/raguin.mjs doctor           # check the index, MCP registration, instructions and hooks
+node bin/raguin.mjs uninstall --name <name> [--purge-index]   # undo everything
+```
+
+- Adds ~480 tokens per session (MCP instructions + a 3-line block in `~/.claude/CLAUDE.md` / `~/.codex/AGENTS.md`); a lookup returns the top 5 snippets (~1,000 tokens)
+- Keeps the index fresh with git `post-commit` / `post-merge` hooks in the vault (only changed notes are re-embedded)
+- Search runs locally, but snippets the agent reads are sent to the AI provider. Exclude private folders with `--exclude`
+- Default embedding model is Qwen3-Embedding-0.6B (best on Japanese notes in our tests); use `--model gemma` for a lighter one
+- `bench/` contains the experiments behind the article (grep vs BM25 vs vector vs hybrid, scaling on JaCWIR, and agent runs)
+
+Requires Node.js 22+. Tested on macOS. MIT License.
