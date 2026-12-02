@@ -31,6 +31,10 @@ found() { local out; out=$(qmd --index itest search "$1" --format files 2>/dev/n
 found 'ricochet bounce' ricochet || fail "ノートが検索で出ない"
 echo "✓ 検索（Private は出ない）"
 grep -q 'raguin:itest start' "$HOME/.claude/CLAUDE.md" || fail "CLAUDE.md に指示が無い"
+if command -v agy >/dev/null && [[ "$EXTRA" != *--no-agy* ]]; then
+  grep -q 'raguin:itest start' "$HOME/.gemini/GEMINI.md" || fail "GEMINI.md に指示が無い"
+  agy mcp list </dev/null 2>/dev/null | grep -q '^itest ' || fail "agy に MCP が登録されていない"
+fi
 printf '# Music editor\nSuggest the next note with probabilities.\n' > "$T/vault/Ideas/music.md"
 git -C "$T/vault" add -A && git -C "$T/vault" -c user.name=t -c user.email=t@example.com commit -qm add
 for i in $(seq 60); do grep -q Done "$HOME/.cache/qmd/raguin-itest.log" 2>/dev/null && [ ! -d "$HOME/.cache/qmd/raguin-itest.lock" ] && break; sleep 1; done
@@ -45,6 +49,8 @@ $R uninstall --name itest --purge-index --yes > "$T/uninstall.log" 2>&1 || { cat
 [ -z "$(ls "$HOME/.config/raguin" 2>/dev/null)" ] || fail "raguin の記録が残った"
 if command -v claude >/dev/null; then claude mcp get itest >/dev/null 2>&1 && fail "Claude の MCP が残った"; fi
 if command -v codex >/dev/null; then codex mcp get itest >/dev/null 2>&1 && fail "Codex の MCP が残った"; fi
+if command -v agy >/dev/null; then agy mcp list </dev/null 2>/dev/null | grep -q '^itest ' && fail "agy の MCP が残った"; fi
+[ ! -e "$HOME/.gemini/GEMINI.md" ] || fail "GEMINI.md が残った（raguin が作ったファイルは、空になれば消す）"
 echo "✓ uninstall で元に戻った"
 rm -rf "$T"
 echo "通しの試験：すべて通った（${MODEL}・${LANG_} ${EXTRA}）"

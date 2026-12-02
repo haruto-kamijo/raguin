@@ -1,6 +1,6 @@
 # RAGuin
 
-**Obsidian の Vault を手元の RAG にして、Claude Code・Codex が必要なときだけ引けるようにする道具です。**
+**Obsidian の Vault を手元の RAG にして、Claude Code・Codex・Antigravity（agy）が必要なときだけ引けるようにする道具です。**
 RAG（検索で見つけた部分だけを AI に渡す仕組み）と、索引（sakuin）から名付けました。
 
 - 1 つのコマンドで、検索の索引づくり・MCP の登録・「いつ引くか」の指示・索引の自動更新までを入れます。1 つのコマンドで全部戻せます
@@ -25,7 +25,7 @@ Claude Code・Codex ──MCP の query：語と文を渡す──▶ 上位 5 �
 ## 必要なもの
 
 - Node.js 22 以上（qmd が要るため）
-- Claude Code か Codex（両方でもよい）
+- Claude Code・Codex・Antigravity（agy）のどれか（いくつでもよい）
 - macOS で試しています。Linux でも動く見込みです。Windows は未確認です（qmd は Windows でも動きます。git のフックは Git for Windows の sh で動く見込み）
 - ディスク：埋め込みのモデル（Qwen3-Embedding-0.6B で約 640MB、gemma で約 330MB）と索引（メモ 230 本で約 9MB、短い文書 1 万件で約 75MB）
 
@@ -58,17 +58,20 @@ node bin/raguin.mjs setup --vault ~/Documents/MyVault --name notes --exclude "Pr
 | `--exclude "A,B/**"` | 索引に入れないフォルダ（`.obsidian`・`.trash`・`.git` はいつも外す） |
 | `--model qwen\|gemma` | 埋め込みのモデル。既定は `qwen`（日本語のメモでよく当たった）。`gemma` は軽くて速い（英語や Web 記事向き） |
 | `--lang ja\|en` | 指示の言葉 |
-| `--no-claude` / `--no-codex` | どちらかだけに入れる |
+| `--no-claude` / `--no-codex` / `--no-agy` | 入れない AI エージェントを選ぶ（既定は、入っているもの全部） |
 | `--no-instructions` / `--no-hooks` / `--no-index` | 指示・フック・索引づくりを飛ばす |
 
 ## 使う
 
-新しく開いた Claude Code・Codex の会話で、ふつうに頼むだけです。必要なときに AI が自分でメモを引きます。
+新しく開いた Claude Code・Codex・agy の会話で、ふつうに頼むだけです。必要なときに AI が自分でメモを引きます。
 
 ```
 > 前に、ローカルの小型 LLM でタスクの仕分けを試したことはある？ 結果は？
 （AI が MCP でメモを引き、該当するノートだけを読んで答える）
 ```
+
+agy は、MCP の道具を初めて使うときに許可を聞きます。`agy -p`（頼まれずに動くモード）では聞けないので、その会話の設定で許可を渡してください：
+`agy -p "…" --settings '{"permissions":{"allow":["mcp(notes/query)","mcp(notes/get)"]}}'`（`notes` は setup で付けた名前）
 
 ```bash
 node bin/raguin.mjs doctor      # 索引の本数・MCP の登録・指示・フック・最後の自動更新を確かめる
@@ -82,8 +85,8 @@ node bin/raguin.mjs list        # 入れた Vault の一覧
 |---|---|
 | qmd の設定 | `~/.config/qmd/<名前>.yml` |
 | 索引 | `~/.cache/qmd/<名前>.sqlite` |
-| MCP の登録 | Claude Code：`claude mcp add -s user`（`~/.claude.json`）／ Codex：`codex mcp add`（`~/.codex/config.toml`。先に写しを `config.toml.bak-raguin-*` に取ります） |
-| 指示の塊 | `~/.claude/CLAUDE.md`・`~/.codex/AGENTS.md` の末尾に、`<!-- raguin:<名前> start -->` 〜 `end` で囲んだ 3 行。印の外は触りません |
+| MCP の登録 | Claude Code：`claude mcp add -s user`（`~/.claude.json`）／ Codex：`codex mcp add`（`~/.codex/config.toml`。先に写しを `config.toml.bak-raguin-*` に取ります）／ agy：`agy mcp add`（`~/.gemini/config/mcp_config.json`。同じく写しを取ります） |
+| 指示の塊 | `~/.claude/CLAUDE.md`・`~/.codex/AGENTS.md`・`~/.gemini/GEMINI.md`（agy が全体の指示として読む。Gemini CLI も読む）の末尾に、`<!-- raguin:<名前> start -->` 〜 `end` で囲んだ 3 行。印の外は触りません |
 | 自動更新 | Vault の `.git/hooks/post-commit`・`post-merge` に印で囲んだ 1 行（既存のフックは壊しません）、`~/.config/raguin/refresh-<名前>.sh` |
 | 記録 | `~/.config/raguin/<名前>.json` |
 
@@ -143,7 +146,7 @@ RAGuin のコードは MIT です。次のものはこのリポジトリに入�
 
 ## English summary
 
-RAGuin turns your Obsidian vault into a local RAG (BM25 + vector search via [qmd](https://github.com/tobi/qmd)) and wires it into Claude Code and Codex over MCP, so the agent looks up your notes only when it needs them.
+RAGuin turns your Obsidian vault into a local RAG (BM25 + vector search via [qmd](https://github.com/tobi/qmd)) and wires it into Claude Code, Codex and Antigravity (agy) over MCP, so the agent looks up your notes only when it needs them.
 
 ```bash
 git clone https://github.com/haruto-kamijo/raguin.git && cd raguin
@@ -152,7 +155,7 @@ node bin/raguin.mjs doctor           # check the index, MCP registration, instru
 node bin/raguin.mjs uninstall --name <name> [--purge-index]   # undo everything
 ```
 
-- Adds ~480 tokens per session (MCP instructions + a 3-line block in `~/.claude/CLAUDE.md` / `~/.codex/AGENTS.md`); a lookup returns the top 5 snippets (~1,000 tokens)
+- Adds ~480 tokens per session (MCP instructions + a 3-line block in `~/.claude/CLAUDE.md` / `~/.codex/AGENTS.md` / `~/.gemini/GEMINI.md`); a lookup returns the top 5 snippets (~1,000 tokens)
 - Keeps the index fresh with git `post-commit` / `post-merge` hooks in the vault (only changed notes are re-embedded)
 - Search runs locally, but snippets the agent reads are sent to the AI provider. Exclude private folders with `--exclude`
 - Default embedding model is Qwen3-Embedding-0.6B (best on Japanese notes in our tests); use `--model gemma` for a lighter one
