@@ -26,7 +26,7 @@ Claude Code・Codex ──MCP の query：語と文を渡す──▶ 上位 5 �
 
 - Node.js 22 以上（qmd が要るため）
 - Claude Code・Codex・Antigravity（agy）のどれか（いくつでもよい）
-- macOS で試しています。Linux でも動く見込みです。Windows は未確認です（qmd は Windows でも動きます。git のフックは Git for Windows の sh で動く見込み）
+- macOS と Windows 11 で試しています（Windows は Git for Windows が要ります。git のフックは Git の sh で動きます）。Linux でも動く見込みです
 - ディスク：埋め込みのモデル（Qwen3-Embedding-0.6B で約 640MB、gemma で約 330MB）と索引（メモ 230 本で約 9MB、短い文書 1 万件で約 75MB）
 
 ## 入れる
@@ -59,6 +59,7 @@ node bin/raguin.mjs setup --vault ~/Documents/MyVault --name notes --exclude "Pr
 | `--model qwen\|gemma` | 埋め込みのモデル。既定は `qwen`（日本語のメモでよく当たった）。`gemma` は軽くて速い（英語や Web 記事向き） |
 | `--lang ja\|en` | 指示の言葉 |
 | `--no-claude` / `--no-codex` / `--no-agy` | 入れない AI エージェントを選ぶ（既定は、入っているもの全部） |
+| `--mcp-cpu` | MCP のサーバー（検索）を CPU だけで動かす。内蔵 GPU の PC では、1 回目の検索が速く、常駐のメモリも少なくなる（下の「必要なメモリと速さ」）。索引づくりは GPU のまま。Windows では setup が聞きます |
 | `--no-instructions` / `--no-hooks` / `--no-index` | 指示・フック・索引づくりを飛ばす |
 
 ## 使う
@@ -97,10 +98,26 @@ node bin/raguin.mjs uninstall --name notes --purge-index   # 索引も消す
 
 qmd 本体と埋め込みのモデル（`~/.cache/qmd/models`）は、ほかでも使うので残します。消すなら `npm uninstall -g @tobilu/qmd`・`rm -rf ~/.cache/qmd/models`。
 
+## 必要なメモリと速さ（実測）
+
+GPU は無くても動きます（CPU だけでも、Metal・Vulkan・CUDA があれば使います）。埋め込みのモデルは gemma（見本のメモ 1,000 本、1 本約 400 字）：
+
+| PC | 1,000 本の埋め込み | そのときの最大メモリ | 検索 1 回（MCP、温まったあと） |
+|---|---|---|---|
+| Mac（Apple M5、Metal） | 13 秒（短い文書 1,000 件） | 1.3GB | 0.02〜0.05 秒 |
+| Windows（i9-13900H、内蔵 Iris Xe を Vulkan で） | 3 分 6 秒 | 1.4GB | 0.07〜0.12 秒 |
+| Windows（同じ PC、CPU だけ） | 8 分 34 秒 | 0.4GB | 0.06〜0.13 秒 |
+
+- 埋め込みのモデルを qwen にすると、メモリは Mac で最大 2.6GB でした（Windows では空きが足りず測っていません）。メモリに余裕が無い PC は `--model gemma` が無難です
+- 内蔵 GPU の Windows では、MCP のサーバーの 1 回目の検索が Vulkan で 9.4 秒・CPU だけで 2.3 秒、常駐のメモリが 1.1GB・0.35GB でした。`--mcp-cpu` を勧めます
+- 索引づくりは一度だけで、あとは変わったノートだけを埋め込み直します（ノート 1 本で数秒）
+- Windows の RTX 2050 は CUDA 版が読み込めず、CPU に戻りました（CUDA のランタイムが無いと見られます）
+
 ## 気をつけること
 
 - **引いたメモの抜粋は、AI のサービス（Anthropic・OpenAI）に送られます。** 検索そのものは手元で動きますが、AI が答えるためにメモの一部を読むからです。送りたくないメモは `--exclude` で外してください
 - メモは古くなります。指示には「コードや作業記録と食い違ったら、そちらも確かめる」と書いてあります
+- `qmd vsearch` や、引数が 1 行の `qmd query` を手で使うと、問いを書き換えるモデル（qmd-query-expansion 1.7B、約 1.3GB）が自動で落ちます。RAGuin の指示どおり（語と文を分けて渡す・rerank:false）なら落ちません
 - 再ランク（Qwen3-Reranker）は既定で使いません。記事の実験では当たりがほとんど変わらず、1 回 13〜15 秒かかったためです
 
 ## 比べてみる（raguin-bench）
@@ -128,7 +145,8 @@ uv run raguin-bench agent tasks.json --notes ~/MyVault --index notes
 
 ```bash
 npm test                              # 外部のコマンドを呼ばない単体の試験
-bash test/integration.sh qwen ja      # 仮の HOME と見本の Vault で、setup → 検索 → 自動更新 → uninstall を通す
+bash test/integration.sh qwen ja      # 仮の HOME と見本の Vault で、setup → 検索 → 自動更新 → uninstall を通す（Windows は Git Bash で。USERPROFILE も仮のフォルダにします）
+bash test/integration.sh gemma ja --mcp-cpu
 ```
 
 ## 使っているもの と ライセンス
@@ -161,4 +179,6 @@ node bin/raguin.mjs uninstall --name <name> [--purge-index]   # undo everything
 - Default embedding model is Qwen3-Embedding-0.6B (best on Japanese notes in our tests); use `--model gemma` for a lighter one
 - `bench/` contains the experiments behind the article (grep vs BM25 vs vector vs hybrid, scaling on JaCWIR, and agent runs)
 
-Requires Node.js 22+. Tested on macOS. MIT License.
+- On PCs with an integrated GPU (tested on Windows), `--mcp-cpu` makes the first lookup faster (9.4 s → 2.3 s) and the resident memory smaller (1.1 GB → 0.35 GB)
+
+Requires Node.js 22+ (and Git for Windows on Windows). Tested on macOS and Windows 11. MIT License.

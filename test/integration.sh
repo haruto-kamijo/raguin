@@ -9,9 +9,20 @@ MODEL=${1:-gemma}; LANG_=${2:-en}; EXTRA=${3:-}
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
 REAL_MODELS="$HOME/.cache/qmd/models"
 T=$(mktemp -d "${TMPDIR:-/tmp}/raguin-it.XXXX")
+case "$(uname -s)" in MINGW*|MSYS*|CYGWIN*) WIN=1 ;; *) WIN= ;; esac
+if [ -n "$WIN" ]; then
+  # Windows の claude・codex・agy・Node の os.homedir() は HOME でなく USERPROFILE を見る。変えないと本物の設定に書く
+  REAL_MODELS="$(cygpath -u "$USERPROFILE")/.cache/qmd/models"
+  T=$(cygpath -m "$T")
+  export USERPROFILE="$T/home" APPDATA="$T/home/AppData/Roaming" LOCALAPPDATA="$T/home/AppData/Local"
+fi
 export HOME="$T/home" CODEX_HOME="$T/home/.codex"
 mkdir -p "$HOME/.cache/qmd" "$HOME/.claude" "$CODEX_HOME" "$T/vault/Ideas" "$T/vault/Private"
-[ -d "$REAL_MODELS" ] && ln -s "$REAL_MODELS" "$HOME/.cache/qmd/models"
+if [ -d "$REAL_MODELS" ]; then
+  # Git Bash の ln -s は既定でコピーになる（モデル 1GB 超を写してしまう）ので、Windows ではジャンクションにする
+  if [ -n "$WIN" ]; then cmd //c "mklink /J $(cygpath -w "$HOME/.cache/qmd/models") $(cygpath -w "$REAL_MODELS")" >/dev/null
+  else ln -s "$REAL_MODELS" "$HOME/.cache/qmd/models"; fi
+fi
 printf '# existing instructions\n' > "$HOME/.claude/CLAUDE.md"
 printf '# existing codex instructions\n' > "$CODEX_HOME/AGENTS.md"
 printf '# Aquarium simulator\nA UE5 game where you walk through a realistic aquarium.\n' > "$T/vault/Ideas/aquarium.md"
@@ -31,6 +42,12 @@ found() { local out; out=$(qmd --index itest search "$1" --format files 2>/dev/n
 found 'ricochet bounce' ricochet || fail "ノートが検索で出ない"
 echo "✓ 検索（Private は出ない）"
 grep -q 'raguin:itest start' "$HOME/.claude/CLAUDE.md" || fail "CLAUDE.md に指示が無い"
+if [[ "$EXTRA" == *--mcp-cpu* ]]; then
+  if command -v claude >/dev/null; then out=$(claude mcp get itest 2>&1 || true); [[ "$out" == *QMD_FORCE_CPU* ]] || fail "Claude の登録に QMD_FORCE_CPU が無い"; fi
+  if command -v codex >/dev/null && [[ "$EXTRA" != *--no-codex* ]]; then out=$(codex mcp get itest 2>&1 || true); [[ "$out" == *QMD_FORCE_CPU* ]] || fail "Codex の登録に QMD_FORCE_CPU が無い"; fi
+  if command -v agy >/dev/null && [[ "$EXTRA" != *--no-agy* ]]; then grep -q QMD_FORCE_CPU "$HOME/.gemini/config/mcp_config.json" || fail "agy の登録に QMD_FORCE_CPU が無い"; fi
+  echo "✓ MCP のサーバーを CPU だけで動かす設定（--mcp-cpu）"
+fi
 if command -v agy >/dev/null && [[ "$EXTRA" != *--no-agy* ]]; then
   grep -q 'raguin:itest start' "$HOME/.gemini/GEMINI.md" || fail "GEMINI.md に指示が無い"
   agy mcp list </dev/null 2>/dev/null | grep -q '^itest ' || fail "agy に MCP が登録されていない"
@@ -52,5 +69,6 @@ if command -v codex >/dev/null; then codex mcp get itest >/dev/null 2>&1 && fail
 if command -v agy >/dev/null; then agy mcp list </dev/null 2>/dev/null | grep -q '^itest ' && fail "agy の MCP が残った"; fi
 [ ! -e "$HOME/.gemini/GEMINI.md" ] || fail "GEMINI.md が残った（raguin が作ったファイルは、空になれば消す）"
 echo "✓ uninstall で元に戻った"
+[ -n "$WIN" ] && [ -e "$HOME/.cache/qmd/models" ] && cmd //c "rmdir $(cygpath -w "$HOME/.cache/qmd/models")"  # ジャンクションだけ外す（先の本物のモデルは消さない）
 rm -rf "$T"
 echo "通しの試験：すべて通った（${MODEL}・${LANG_} ${EXTRA}）"

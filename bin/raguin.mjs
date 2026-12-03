@@ -8,7 +8,7 @@ const HELP = t(
 
 使い方：
   raguin setup [--vault <パス>] [--name <名前>] [--exclude "Private/**,..."] [--model qwen|gemma] [--lang ja|en]
-               [--no-claude] [--no-codex] [--no-agy] [--no-instructions] [--no-hooks] [--no-index] [--yes]
+               [--no-claude] [--no-codex] [--no-agy] [--mcp-cpu] [--no-instructions] [--no-hooks] [--no-index] [--yes]
   raguin doctor [--name <名前>]       入れたものの状態を確かめる
   raguin refresh [--name <名前>]      索引を今すぐ新しくする
   raguin uninstall [--name <名前>] [--purge-index] [--yes]   setup したことを全部戻す
@@ -17,7 +17,7 @@ const HELP = t(
 
 Usage:
   raguin setup [--vault <path>] [--name <name>] [--exclude "Private/**,..."] [--model qwen|gemma] [--lang ja|en]
-               [--no-claude] [--no-codex] [--no-agy] [--no-instructions] [--no-hooks] [--no-index] [--yes]
+               [--no-claude] [--no-codex] [--no-agy] [--mcp-cpu] [--no-instructions] [--no-hooks] [--no-index] [--yes]
   raguin doctor [--name <name>]       check what is installed
   raguin refresh [--name <name>]      update the index now
   raguin uninstall [--name <name>] [--purge-index] [--yes]   undo everything setup did
