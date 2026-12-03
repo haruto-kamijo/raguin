@@ -59,6 +59,7 @@ node bin/raguin.mjs setup --vault ~/Documents/MyVault --name notes --exclude "Pr
 | `--model qwen\|gemma` | 埋め込みのモデル。既定は `qwen`（日本語のメモでよく当たった）。`gemma` は軽くて速い（英語や Web 記事向き） |
 | `--lang ja\|en` | 指示の言葉 |
 | `--no-claude` / `--no-codex` / `--no-agy` | 入れない AI エージェントを選ぶ（既定は、入っているもの全部） |
+| `--gpu auto\|cuda\|vulkan\|metal\|cpu` | 埋め込み（索引づくり・自動更新）と検索に使う GPU。既定の `auto` は使えるもの（Metal・Vulkan・CUDA）を qmd が選び、無ければ CPU。GPU が不調な PC は `cpu`。NVIDIA の GPU で CUDA を使うなら `cuda`（CUDA のランタイムが要ります。Windows で qmd が CUDA 版をビルドし直すときは、長いパスを有効にしておく） |
 | `--mcp-cpu` | MCP のサーバー（検索）を CPU だけで動かす。内蔵 GPU の PC では、1 回目の検索が速く、常駐のメモリも少なくなる（下の「必要なメモリと速さ」）。索引づくりは GPU のまま。Windows では setup が聞きます |
 | `--no-instructions` / `--no-hooks` / `--no-index` | 指示・フック・索引づくりを飛ばす |
 

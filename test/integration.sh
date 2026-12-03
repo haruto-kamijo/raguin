@@ -32,7 +32,7 @@ git -C "$T/vault" init -q && git -C "$T/vault" add -A && git -C "$T/vault" -c us
 fail() { echo "✗ $*"; exit 1; }
 R="node $ROOT/bin/raguin.mjs"
 
-$R setup --vault "$T/vault" --name itest --exclude Private --model "$MODEL" --lang "$LANG_" $EXTRA --yes > "$T/setup.log" 2>&1 || { cat "$T/setup.log"; fail setup; }
+$R setup --vault "$T/vault" --name itest --exclude Private --model "$MODEL" --lang "$LANG_" ${EXTRA} --yes > "$T/setup.log" 2>&1 || { cat "$T/setup.log"; fail setup; }
 echo "✓ setup"
 $R doctor --name itest > "$T/doctor.log" 2>&1 || { cat "$T/doctor.log"; fail doctor; }
 echo "✓ doctor"
@@ -42,11 +42,15 @@ found() { local out; out=$(qmd --index itest search "$1" --format files 2>/dev/n
 found 'ricochet bounce' ricochet || fail "ノートが検索で出ない"
 echo "✓ 検索（Private は出ない）"
 grep -q 'raguin:itest start' "$HOME/.claude/CLAUDE.md" || fail "CLAUDE.md に指示が無い"
-if [[ "$EXTRA" == *--mcp-cpu* ]]; then
+if [[ "$EXTRA" == *"--gpu cpu"* ]]; then
+  grep -q 'export QMD_FORCE_CPU=1' "$HOME/.config/raguin/refresh-itest.sh" || fail "自動更新のスクリプトに QMD_FORCE_CPU が無い"
+  echo "✓ GPU の指定（--gpu cpu）が自動更新に入った"
+fi
+if [[ "$EXTRA" == *--mcp-cpu* || "$EXTRA" == *"--gpu cpu"* ]]; then
   if command -v claude >/dev/null; then out=$(claude mcp get itest 2>&1 || true); [[ "$out" == *QMD_FORCE_CPU* ]] || fail "Claude の登録に QMD_FORCE_CPU が無い"; fi
   if command -v codex >/dev/null && [[ "$EXTRA" != *--no-codex* ]]; then out=$(codex mcp get itest 2>&1 || true); [[ "$out" == *QMD_FORCE_CPU* ]] || fail "Codex の登録に QMD_FORCE_CPU が無い"; fi
   if command -v agy >/dev/null && [[ "$EXTRA" != *--no-agy* ]]; then grep -q QMD_FORCE_CPU "$HOME/.gemini/config/mcp_config.json" || fail "agy の登録に QMD_FORCE_CPU が無い"; fi
-  echo "✓ MCP のサーバーを CPU だけで動かす設定（--mcp-cpu）"
+  echo "✓ MCP の登録に QMD_FORCE_CPU=1 が入った"
 fi
 if command -v agy >/dev/null && [[ "$EXTRA" != *--no-agy* ]]; then
   grep -q 'raguin:itest start' "$HOME/.gemini/GEMINI.md" || fail "GEMINI.md に指示が無い"

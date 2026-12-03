@@ -16,7 +16,7 @@ const { upsertBlock, removeBlock, hasBlock } = await import("../lib/blocks.mjs")
 const { parse } = await import("../lib/args.mjs");
 const { instructions, writeInstructions, removeInstructions, hasInstructions } = await import("../lib/agents.mjs");
 const { installHooks, removeHooks, writeRefreshScript, refreshScript, hooksDir } = await import("../lib/hooks.mjs");
-const { writeConfig, configPath, MODELS } = await import("../lib/qmd.mjs");
+const { writeConfig, configPath, MODELS, gpuEnv } = await import("../lib/qmd.mjs");
 const { saveState, loadState, deleteState, listStates } = await import("../lib/state.mjs");
 
 test("印の塊：足す・置き換える・外す（印の外は残る）", () => {
@@ -93,4 +93,12 @@ test("qmd の設定と記録", () => {
   assert.deepEqual(listStates(), ["notes"]);
   deleteState("notes");
   assert.deepEqual(listStates(), []);
+});
+
+test("GPU の指定を qmd の環境変数に直す", () => {
+  assert.deepEqual(gpuEnv("auto"), []);
+  assert.deepEqual(gpuEnv("cpu"), ["QMD_FORCE_CPU=1"]);
+  assert.deepEqual(gpuEnv("cuda"), ["QMD_LLAMA_GPU=cuda"]);
+  writeRefreshScript("gpu", gpuEnv("cuda"));
+  assert.ok(readFileSync(refreshScript("gpu"), "utf8").includes("export QMD_LLAMA_GPU=cuda"));
 });
