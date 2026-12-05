@@ -7,7 +7,7 @@ RAG（検索で見つけた部分だけを AI に渡す仕組み）と、索引�
 - 検索は手元で動きます（[qmd](https://github.com/tobi/qmd)：BM25＋ベクトル検索）。メモをどこかに送って索引を作ることはありません
 - 毎回の会話に増えるのは約 480 トークン（MCP の説明と指示の 3 行）。メモを引いたときだけ、上位 5 件の抜粋（約 1,000 トークン）が AI に渡ります
 
-検証の記事：（Qiita の記事の URL を、公開のときに入れる）
+検証の記事：[Obsidianで作った第2の脳をAIエージェントの知識に変える道具「RAGuin」を作って、grepと比べてみた（Qiita）](https://qiita.com/haruto-kamijo/items/fc7982b3ec04f2c5f1da)
 
 English summary is at the bottom.
 
@@ -32,12 +32,10 @@ Claude Code・Codex ──MCP の query：語と文を渡す──▶ 上位 5 �
 ## 入れる
 
 ```bash
-git clone https://github.com/haruto-kamijo/raguin.git
-cd raguin
-node bin/raguin.mjs setup
+npx raguin setup
 ```
 
-（npm に公開したあとは `npx raguin setup` で入れられます）
+リポジトリから動かすときは、`git clone` したフォルダで `npx raguin` を `node bin/raguin.mjs` に読み替えてください。
 
 聞かれること：
 
@@ -50,7 +48,7 @@ node bin/raguin.mjs setup
 問いに答えずに入れるとき：
 
 ```bash
-node bin/raguin.mjs setup --vault ~/Documents/MyVault --name notes --exclude "Private,Journal" --yes
+npx raguin setup --vault ~/Documents/MyVault --name notes --exclude "Private,Journal" --yes
 ```
 
 | オプション | 意味 |
@@ -76,9 +74,9 @@ agy は、MCP の道具を初めて使うときに許可を聞きます。`agy -
 `agy -p "…" --settings '{"permissions":{"allow":["mcp(notes/query)","mcp(notes/get)"]}}'`（`notes` は setup で付けた名前）
 
 ```bash
-node bin/raguin.mjs doctor      # 索引の本数・MCP の登録・指示・フック・最後の自動更新を確かめる
-node bin/raguin.mjs refresh     # 索引を今すぐ新しくする（Vault が git でないときはこれを使う）
-node bin/raguin.mjs list        # 入れた Vault の一覧
+npx raguin doctor      # 索引の本数・MCP の登録・指示・フック・最後の自動更新を確かめる
+npx raguin refresh     # 索引を今すぐ新しくする（Vault が git でないときはこれを使う）
+npx raguin list        # 入れた Vault の一覧
 ```
 
 ## setup が変えるもの と 戻し方
@@ -93,8 +91,8 @@ node bin/raguin.mjs list        # 入れた Vault の一覧
 | 記録 | `~/.config/raguin/<名前>.json` |
 
 ```bash
-node bin/raguin.mjs uninstall --name notes                 # 上の全部を戻す（索引は残す）
-node bin/raguin.mjs uninstall --name notes --purge-index   # 索引も消す
+npx raguin uninstall --name notes                 # 上の全部を戻す（索引は残す）
+npx raguin uninstall --name notes --purge-index   # 索引も消す
 ```
 
 qmd 本体と埋め込みのモデル（`~/.cache/qmd/models`）は、ほかでも使うので残します。消すなら `npm uninstall -g @tobilu/qmd`・`rm -rf ~/.cache/qmd/models`。
@@ -178,17 +176,16 @@ RAGuin のコードは MIT です。次のものはこのリポジトリに入�
 RAGuin turns your Obsidian vault into a local RAG (BM25 + vector search via [qmd](https://github.com/tobi/qmd)) and wires it into Claude Code, Codex and Antigravity (agy) over MCP, so the agent looks up your notes only when it needs them.
 
 ```bash
-git clone https://github.com/haruto-kamijo/raguin.git && cd raguin
-node bin/raguin.mjs setup            # asks for the vault, folders to exclude, and shows every change before writing
-node bin/raguin.mjs doctor           # check the index, MCP registration, instructions and hooks
-node bin/raguin.mjs uninstall --name <name> [--purge-index]   # undo everything
+npx raguin setup                     # asks for the vault, folders to exclude, and shows every change before writing
+npx raguin doctor                    # check the index, MCP registration, instructions and hooks
+npx raguin uninstall --name <name> [--purge-index]   # undo everything
 ```
 
 - Adds ~480 tokens per session (MCP instructions + a 3-line block in `~/.claude/CLAUDE.md` / `~/.codex/AGENTS.md` / `~/.gemini/GEMINI.md`); a lookup returns the top 5 snippets (~1,000 tokens)
 - Keeps the index fresh with git `post-commit` / `post-merge` hooks in the vault (only changed notes are re-embedded)
 - Search runs locally, but snippets the agent reads are sent to the AI provider. Exclude private folders with `--exclude`
 - Default embedding model is Qwen3-Embedding-0.6B (best on Japanese notes in our tests); use `--model gemma` for a lighter one
-- `bench/` contains the experiments behind the article (grep vs BM25 vs vector vs hybrid, scaling on JaCWIR, and agent runs)
+- `bench/` contains the experiments behind [the article (Japanese)](https://qiita.com/haruto-kamijo/items/fc7982b3ec04f2c5f1da) (grep vs BM25 vs vector vs hybrid, scaling on JaCWIR, and agent runs)
 
 - On PCs with an integrated GPU (tested on Windows), `--mcp-cpu` makes the first lookup faster (9.4 s → 2.3 s) and the resident memory smaller (1.1 GB → 0.35 GB)
 
