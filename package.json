@@ -1,7 +1,7 @@
 {
   "name": "raguin",
-  "version": "0.1.0",
-  "description": "Turn your Obsidian vault into a local RAG that Claude Code, Codex and Antigravity can look up only when needed (qmd + MCP). / Obsidian の Vault を手元の RAG にして、Claude Code・Codex・Antigravity が必要なときだけ引けるようにする",
+  "version": "0.1.1",
+  "description": "Set up qmd (local Markdown search) for your Obsidian vault and wire it into Claude Code, Codex and Antigravity over MCP — and undo it in one command. / qmd を Obsidian の Vault と Claude Code・Codex・Antigravity につなぐ導入の道具",
   "type": "module",
   "bin": { "raguin": "bin/raguin.mjs" },
   "files": ["bin/", "lib/", "templates/", "README.md", "LICENSE"],

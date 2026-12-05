@@ -1,10 +1,10 @@
 # RAGuin
 
-**Obsidian の Vault を手元の RAG にして、Claude Code・Codex・Antigravity（agy）が必要なときだけ引けるようにする道具です。**
+**RAGuin は、[qmd](https://github.com/tobi/qmd)（手元で動く Markdown の検索。MIT）を、Obsidian の Vault と Claude Code・Codex・Antigravity（agy）につなぐための導入の道具です。** 検索そのもの（索引づくり・BM25・ベクトル検索・MCP のサーバー）は qmd が行います。RAGuin が行うのは、その設定と、AI エージェントへの登録・「いつ引くか」の指示・索引の自動更新と、それらを全部戻すことです。
 RAG（検索で見つけた部分だけを AI に渡す仕組み）と、索引（sakuin）から名付けました。
 
 - 1 つのコマンドで、検索の索引づくり・MCP の登録・「いつ引くか」の指示・索引の自動更新までを入れます。1 つのコマンドで全部戻せます
-- 検索は手元で動きます（[qmd](https://github.com/tobi/qmd)：BM25＋ベクトル検索）。メモをどこかに送って索引を作ることはありません
+- メモをどこかに送って索引を作ることはありません
 - 毎回の会話に増えるのは約 480 トークン（MCP の説明と指示の 3 行）。メモを引いたときだけ、上位 5 件の抜粋（約 1,000 トークン）が AI に渡ります
 
 検証の記事：[Obsidianで作った第2の脳をAIエージェントの知識に変える道具「RAGuin」を作って、grepと比べてみた（Qiita）](https://qiita.com/haruto-kamijo/items/fc7982b3ec04f2c5f1da)
@@ -173,7 +173,7 @@ RAGuin のコードは MIT です。次のものはこのリポジトリに入�
 
 ## English summary
 
-RAGuin turns your Obsidian vault into a local RAG (BM25 + vector search via [qmd](https://github.com/tobi/qmd)) and wires it into Claude Code, Codex and Antigravity (agy) over MCP, so the agent looks up your notes only when it needs them.
+RAGuin is a setup tool that wires [qmd](https://github.com/tobi/qmd) (local Markdown search, MIT) into your Obsidian vault and into Claude Code, Codex and Antigravity (agy) over MCP. qmd does the indexing and search; RAGuin writes its config, registers it with each agent, adds a short "when to look up" instruction, keeps the index fresh with git hooks, and undoes all of it.
 
 ```bash
 npx raguin setup                     # asks for the vault, folders to exclude, and shows every change before writing
